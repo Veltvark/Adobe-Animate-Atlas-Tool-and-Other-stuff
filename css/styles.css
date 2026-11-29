@@ -1,0 +1,50 @@
+:root{--bg:#0e0f12;--panel:#17191e;--line:#262a32;--txt:#e6e8ec;--mut:#8b919c;--acc:#00e676}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,sans-serif;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0}h1 span{color:var(--acc)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0 0 8px}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:#22262e;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit}
+.btn:hover{background:#2b303a}.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--acc);color:#02130a;border-color:var(--acc);font-weight:600}
+.layout{flex:1;display:grid;grid-template-columns:320px 1fr;min-height:0}
+.side{overflow:auto;border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:18px}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;color:var(--mut);padding:10px 16px;cursor:pointer;font:inherit;border-bottom:2px solid transparent}
+.tabs button.active{color:var(--txt);border-color:var(--acc)}
+.view{display:none;flex:1;flex-direction:column;min-height:0}.view.active{display:flex}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+canvas{flex:1;width:100%;min-height:0;display:block;touch-action:none;
+background:conic-gradient(#1b1d22 25%,#14161a 0 50%,#1b1d22 0 75%,#14161a 0) 0 0/24px 24px}
+select,input[type=number],input[type=text]{background:#22262e;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+input[type=number]{width:64px}
+.chk{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}
+.muted{color:var(--mut);font-size:12px}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:7px 9px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+.list li:hover{background:#1e2128}.list li.sel{border-color:var(--acc);background:#10261b}
+.labels .row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.labels input{flex:1;min-width:0}
+.labels .play{padding:5px 9px}
+.log{margin:0;max-height:180px;overflow:auto;white-space:pre-wrap;color:var(--acc);font:12px ui-monospace,monospace}
+.empty{position:absolute;inset:80px 20px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px dashed var(--line);border-radius:12px;color:var(--mut);z-index:2;background:rgba(14,15,18,.9)}
+.empty.hide{display:none}
+.drag .stage{outline:2px dashed var(--acc);outline-offset:-6px}
+@media(max-width:800px){.layout{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow:auto}.side{border-right:0;border-bottom:1px solid var(--line)}.stage{min-height:70vh}}
+[hidden]{display:none!important}
+.nav{display:flex;gap:4px}
+.nav button{background:none;border:1px solid transparent;color:var(--mut);padding:6px 14px;border-radius:6px;cursor:pointer;font:inherit}
+.nav button.active{color:var(--txt);border-color:var(--acc)}
+.nav small{color:var(--acc)}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:420px;width:92%}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.field{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:13px}
+.pad{padding:16px;overflow:auto}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:18px}
+.meta label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+.issues{list-style:none;padding:0;margin:0 0 18px}
+.issues li{padding:5px 0}.issues .ok{color:var(--acc)}.issues .warn{color:#ffb74d}.issues .err{color:#ff5252}.issues .info{color:var(--mut)}
+#chartBody .actions{margin-top:14px}

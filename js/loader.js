@@ -1,0 +1,130 @@
+// Carga carpetas / zips / archivos sueltos y los agrupa en atlas (cada carpeta con Animation.json).
+(function (g) {
+  const strip = t => t.replace(/^\uFEFF/, '');
+  const parse = async b => { try { return JSON.parse(strip(await b.text())); } catch (e) { return null; } };
+
+  async function unzip(f) {
+    const z = await JSZip.loadAsync(f), out = [];
+    for (const [p, e] of Object.entries(z.files)) if (!e.dir) out.push({ path: p, blob: await e.async('blob') });
+    return out;
+  }
+
+  async function walk(entry, out) {
+    if (entry.isFile) {
+      const f = await new Promise(r => entry.file(r));
+      if (/\.zip$/i.test(f.name)) out.push(...await unzip(f));
+      else out.push({ path: entry.fullPath.replace(/^\//, ''), blob: f });
+    } else {
+      const rd = entry.createReader(); let batch;
+      do { batch = await new Promise((ok, no) => rd.readEntries(ok, no)); for (const e of batch) await walk(e, out); } while (batch.length);
+    }
+  }
+
+  // Garantiza una carpeta raiz comun para todas las rutas.
+  function normalize(list, hint) {
+    const first = list.map(e => e.path.split('/')[0]);
+    const common = list.every(e => e.path.includes('/')) && first.every(x => x === first[0]);
+    if (!common) list.forEach(e => e.path = (hint || 'atlas') + '/' + e.path);
+    return list;
+  }
+
+  async function fromInput(files) {
+    const out = []; let hint = '';
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name)) { hint = f.name.replace(/\.zip$/i, ''); out.push(...await unzip(f)); }
+      else out.push({ path: f.webkitRelativePath || f.name, blob: f });
+    }
+    return normalize(out, hint);
+  }
+
+  async function fromDrop(dt) {
+    const ents = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean), out = [];
+    for (const e of ents) await walk(e, out);
+    return normalize(out);
+  }
+
+  function loadImage(blob) {
+    return new Promise(res => {
+      const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null);
+      img.src = URL.createObjectURL(blob);
+    });
+  }
+
+  async function loadMaps(a) {
+    for (const j of a.assets.filter(x => /\.json$/i.test(x.name))) {
+      const data = await parse(j.blob); if (!data || !data.ATLAS) continue;
+      const base = j.name.replace(/\.json$/i, '');
+      const imgAsset = a.assets.find(x => x.name.toLowerCase().startsWith(base.toLowerCase() + '.') && !/\.json$/i.test(x.name));
+      const img = imgAsset ? await loadImage(imgAsset.blob) : null;
+      const sprites = (data.ATLAS.SPRITES || []).map(s => s.SPRITE || s);
+      sprites.forEach(s => a.spriteIdx.set(s.name, { x: s.x, y: s.y, w: s.w, h: s.h, rot: !!s.rotated, img }));
+      a.maps.push({ name: j.name, img, sprites });
+    }
+  }
+
+  async function group(entries) {
+    const byPath = new Map(entries.map(e => [e.path, e.blob])), dirs = new Set();
+    for (const p of byPath.keys()) {
+      const parts = p.split('/');
+      if (parts.pop() === 'Animation.json' && !parts.includes('LIBRARY')) dirs.add(parts.join('/'));
+    }
+    const atlases = [];
+    for (const dir of [...dirs].sort()) {
+      const pre = dir + '/';
+      const a = { dir, root: dir.split('/')[0], rel: dir.split('/').slice(1).join('/'), name: dir.split('/').pop(),
+        lib: {}, assets: [], maps: [], spriteIdx: new Map(), renames: {}, anim: null, meta: null };
+      for (const [p, b] of byPath) {
+        if (!p.startsWith(pre)) continue;
+        const r = p.slice(pre.length);
+        if (r === 'Animation.json') a.anim = await parse(b);
+        else if (r === 'metadata.json') a.meta = await parse(b);
+        else if (/^LIBRARY\/.+\.json$/i.test(r)) { const t = await parse(b); if (t) a.lib[r.slice(8, -5)] = t; }
+        else if (/^spritemap[^/]*\.(json|png|webp)$/i.test(r)) a.assets.push({ name: r, blob: b });
+      }
+      if (!a.anim) continue;
+      await loadMaps(a); atlases.push(a);
+    }
+    return atlases;
+  }
+
+  // Charts FNF: cualquier .json con song.notes[].sectionNotes
+  async function charts(entries) {
+    const out = [];
+    for (const e of entries) {
+      const n = e.path.split('/').pop();
+      if (!/\.json$/i.test(n) || /^(spritemap|animation|metadata)/i.test(n) || e.path.includes('/LIBRARY/')) continue;
+      const d = await parse(e.blob);
+      const s = d && (d.song && typeof d.song === 'object' ? d.song : d);
+      if (s && Array.isArray(s.notes) && s.notes.some(x => x && Array.isArray(x.sectionNotes))) out.push({ name: n, data: d });
+    }
+    return out;
+  }
+
+  // Animation + spritemap json + png sueltos, con cualquier nombre (se detectan por contenido).
+  async function looseAtlas(entries) {
+    let anim = null; const maps = [], imgs = [];
+    for (const e of entries) {
+      const n = e.path.split('/').pop();
+      if (/\.(png|webp)$/i.test(n)) imgs.push({ name: n, blob: e.blob });
+      else if (/\.json$/i.test(n)) {
+        const d = await parse(e.blob); if (!d) continue;
+        if (d.ATLAS) maps.push({ name: n, blob: e.blob, data: d }); else if (d.AN && !anim) anim = d;
+      }
+    }
+    if (!anim) return null;
+    const a = { dir: 'atlas', root: 'atlas', rel: '', name: (anim.AN && anim.AN.N) || 'atlas', lib: {}, assets: [],
+      maps: [], spriteIdx: new Map(), renames: {}, anim, meta: null };
+    for (const m of maps) {
+      const base = m.name.replace(/\.json$/i, '').toLowerCase();
+      const im = imgs.find(i => i.name.toLowerCase().replace(/\.(png|webp)$/, '') === base) || (maps.length === 1 ? imgs[0] : null);
+      a.assets.push({ name: m.name, blob: m.blob });
+      let img = null; if (im) { a.assets.push(im); img = await loadImage(im.blob); }
+      const sprites = (m.data.ATLAS.SPRITES || []).map(s => s.SPRITE || s);
+      sprites.forEach(s => a.spriteIdx.set(s.name, { x: s.x, y: s.y, w: s.w, h: s.h, rot: !!s.rotated, img }));
+      a.maps.push({ name: m.name, img, sprites });
+    }
+    return a;
+  }
+
+  g.Loader = { fromInput, fromDrop, group, charts, looseAtlas };
+})(window);
