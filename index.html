@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas → Psych Engine</title>
+<link rel="icon" href="assets/favicon.svg">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>Psych <span>Tools</span></h1>
+  <nav class="nav">
+    <button id="navAtlas" class="active">Atlas</button>
+    <button id="navCharts">Charts <small id="navChartsN">0</small></button>
+  </nav>
+  <div class="actions" id="atlasActions">
+    <label class="btn">Abrir carpeta<input id="inDir" type="file" webkitdirectory hidden></label>
+    <label class="btn">ZIP / archivos<input id="inFiles" type="file" multiple accept=".zip,.json,.png,.webp" hidden></label>
+    <button id="btnLoose" class="btn">Importar por separado</button>
+    <button id="btnJson" class="btn" disabled>Animation.json</button>
+    <button id="btnZip" class="btn primary" disabled>Descargar ZIP</button>
+  </div>
+</header>
+
+<dialog id="dlgLoose">
+  <h2>Importar archivos por separado</h2>
+  <p class="muted">Elige cada archivo (pueden llamarse como quieras; se detectan por contenido).</p>
+  <label class="field">Animation.json <input id="lAnim" type="file" accept=".json"></label>
+  <label class="field">Spritemap .json <input id="lMap" type="file" accept=".json"></label>
+  <label class="field">Spritemap .png <input id="lImg" type="file" accept=".png,.webp"></label>
+  <div class="actions"><button id="lCancel" class="btn">Cancelar</button><button id="lGo" class="btn primary">Cargar</button></div>
+</dialog>
+
+<main class="layout" id="pageAtlas">
+  <aside class="side">
+    <section><h2>Atlas</h2><ul id="atlasList" class="list"></ul></section>
+    <section>
+      <h2>Opciones</h2>
+      <label class="chk"><input type="checkbox" id="optMerge" checked> Juntar LIBRARY en Animation.json</label>
+      <label class="chk"><input type="checkbox" id="optM3d" checked> Convertir MX → M3D</label>
+      <label class="chk"><input type="checkbox" id="optPretty" checked> JSON legible (no una sola línea)</label>
+    </section>
+    <section><h2>Animaciones</h2><div id="labels" class="labels"></div></section>
+    <section><h2>Registro</h2><pre id="log" class="log"></pre></section>
+  </aside>
+
+  <section class="stage">
+    <nav class="tabs">
+      <button data-view="viewAnim" class="active">Animación</button>
+      <button data-view="viewAtlas">Atlas</button>
+    </nav>
+    <div id="empty" class="empty">Arrastra aquí una carpeta de atlas, un .zip o los archivos sueltos<br><small>Animation.json + spritemap1.json + spritemap1.png</small></div>
+
+    <div id="viewAnim" class="view active">
+      <div class="bar">
+        <select id="animSel"></select>
+        <button id="btnPlay" class="btn">⏸</button>
+        <label class="chk"><input type="checkbox" id="optLoop" checked> Loop</label>
+        <label class="chk">FPS <input type="number" id="fps" value="24" min="1" max="120"></label>
+        <button id="btnCenter" class="btn">Centrar</button>
+        <span id="frameInfo" class="muted"></span>
+      </div>
+      <canvas id="cvAnim"></canvas>
+    </div>
+
+    <div id="viewAtlas" class="view">
+      <div class="bar">
+        <select id="mapSel"></select>
+        <label class="chk"><input type="checkbox" id="optBoxes" checked> Cajas de sprites</label>
+        <span id="mapInfo" class="muted"></span>
+      </div>
+      <canvas id="cvAtlas"></canvas>
+    </div>
+  </section>
+</main>
+
+<main class="layout" id="pageCharts" hidden>
+  <aside class="side">
+    <section>
+      <h2>Charts</h2><ul id="chartList" class="list"></ul>
+      <label class="btn">Abrir charts (.json)<input id="inCharts" type="file" multiple accept=".json" hidden></label>
+    </section>
+    <section>
+      <h2>Arreglos</h2>
+      <label class="chk"><input type="checkbox" data-copt="sort" checked> Ordenar notas por tiempo</label>
+      <label class="chk"><input type="checkbox" data-copt="clean" checked> Dejar notas como [tiempo, columna, sustain, tipo]</label>
+      <label class="chk"><input type="checkbox" data-copt="round" checked> Redondear decimales (3)</label>
+      <label class="chk"><input type="checkbox" data-copt="fill" checked> Completar campos que faltan</label>
+      <label class="chk"><input type="checkbox" data-copt="bucket" checked> Reubicar notas en su sección (por BPM)</label>
+      <label class="chk"><input type="checkbox" data-copt="dedupe" checked> Quitar notas duplicadas</label>
+      <label class="chk"><input type="checkbox" data-copt="strip" checked> Quitar campos de otro engine</label>
+      <label class="chk"><input type="checkbox" data-copt="pretty" checked> JSON legible</label>
+    </section>
+  </aside>
+  <section class="stage pad">
+    <div id="chartEmpty" class="empty">Arrastra aquí tus charts .json<br><small>o usa “Abrir charts”</small></div>
+    <div id="chartBody" hidden>
+      <h2 id="chartTitle"></h2>
+      <div class="meta">
+        <label>Canción<input type="text" id="m_song"></label><label>Player 1<input type="text" id="m_player1"></label>
+        <label>Player 2<input type="text" id="m_player2"></label><label>GF<input type="text" id="m_gfVersion"></label>
+        <label>Stage<input type="text" id="m_stage"></label><label>BPM<input type="text" id="m_bpm"></label>
+        <label>Speed<input type="text" id="m_speed"></label>
+      </div>
+      <h2>Problemas detectados</h2><ul id="issues" class="issues"></ul>
+      <h2>Resultado</h2><pre id="chartStats" class="log"></pre>
+      <div class="actions"><button id="btnChartJson" class="btn">Descargar este chart</button><button id="btnChartZip" class="btn primary">Descargar todos (ZIP)</button></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/jsonformat.js"></script>
+<script src="js/converter.js"></script>
+<script src="js/loader.js"></script>
+<script src="js/preview.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/charts-ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
