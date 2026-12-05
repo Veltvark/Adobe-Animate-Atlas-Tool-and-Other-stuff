@@ -74,7 +74,7 @@
       const s = this.atlas.spriteIdx.get(a.N); if (!s || !s.img) return;
       const t = mul(m, mat(a)), c = this.ctx;
       c.setTransform(...t);
-      if (s.rot) c.transform(0, 1, -1, 0, s.h, 0);   // sprite guardado girado 90° en el atlas
+      if (s.rot) c.transform(0, -1, 1, 0, 0, s.w);   // sprite guardado girado 90° horario en el atlas: se endereza girando 90° antihorario
       c.drawImage(s.img, s.x, s.y, s.w, s.h, 0, 0, s.w, s.h);
     }
   }
