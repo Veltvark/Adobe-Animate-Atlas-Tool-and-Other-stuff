@@ -1,6 +1,71 @@
-// Port a JS de convertir_atlas_psych.py: LIBRARY -> SD.S, MX -> M3D, renombrado de animaciones.
+// AdobeAnimate-AtlasToolFixer
+// Port a JS de convertir_atlas_psych.py: formato largo -> corto, LIBRARY -> SD.S, MX -> M3D, renombrado de animaciones.
 (function (g) {
   const clone = o => JSON.parse(JSON.stringify(o));
+
+  // ---------- Formato "largo" de Adobe Animate / BTA (ANIMATION, SYMBOL_DICTIONARY, ...) -> formato "corto" (AN, SD, ...) ----------
+  const KEYS = {
+    ANIMATION: 'AN', name: 'N', SYMBOL_name: 'SN', STAGE_INSTANCE: 'STI', TIMELINE: 'TL', LAYERS: 'L',
+    Layer_name: 'LN', Layer_type: 'LT', Clipped_by: 'Clpb', Frames: 'FR', index: 'I', duration: 'DU', elements: 'E',
+    SYMBOL_Instance: 'SI', ATLAS_SPRITE_instance: 'ASI', Instance_Name: 'IN', symbolType: 'ST', firstFrame: 'FF',
+    loop: 'LP', transformationPoint: 'TRP', Matrix: 'MX', Matrix3D: 'M3D', DecomposedMatrix: 'DMT',
+    Position: 'POS', Rotation: 'RT', Scaling: 'SC', color: 'C', mode: 'M', brightness: 'BRT', tintColor: 'TC',
+    tintMultiplier: 'TM', alphaMultiplier: 'AM', RedMultiplier: 'RM', redMultiplier: 'RM', greenMultiplier: 'GM',
+    blueMultiplier: 'BM', redOffset: 'RO', greenOffset: 'GO', blueOffset: 'BO', alphaOffset: 'AO',
+    filters: 'F', GlowFilter: 'GF', BlurFilter: 'BLF', DropShadowFilter: 'DSF', BevelFilter: 'BF',
+    GradientGlowFilter: 'GGF', GradientBevelFilter: 'GBF', AdjustColorFilter: 'ACF', blurX: 'BLX', blurY: 'BLY', quality: 'Q',
+    SYMBOL_DICTIONARY: 'SD', Symbols: 'S', metadata: 'MD', version: 'V', backgroundColor: 'BGC',
+    width: 'W', height: 'H', asVersion: 'ASV', framerate: 'FRT'
+  };
+  const VALS = {
+    ST: { graphic: 'G', movieclip: 'MC', button: 'B' },
+    LP: { loop: 'LP', playonce: 'PO', singleframe: 'SF' },
+    LT: { Clipper: 'Clp', Folder: 'Fld' },
+    M: { Brightness: 'CBRT', Tint: 'T', Alpha: 'CA', Advanced: 'AD' }
+  };
+
+  function matrix3dToArray(m) {
+    if (Array.isArray(m)) return m;
+    const k = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) k.push(m['m' + r + c]);
+    return k.every(v => typeof v === 'number') ? k : null;
+  }
+
+  // Devuelve { out, renamed }. Si ya viene en formato corto no cambia nada (renamed = 0).
+  function normalize(root) {
+    let renamed = 0;
+    const out = (function w(o) {
+      if (Array.isArray(o)) return o.map(w);
+      if (!o || typeof o !== 'object') return o;
+      const r = {};
+      for (const k of Object.keys(o)) {
+        const nk = KEYS[k] || k; let v = o[k];
+        if (nk !== k) renamed++;
+        if (nk === 'M3D' && v && typeof v === 'object' && !Array.isArray(v)) v = matrix3dToArray(v) || v;
+        v = w(v);
+        if (typeof v === 'string' && VALS[nk] && VALS[nk][v]) { v = VALS[nk][v]; renamed++; }
+        r[nk] = v;
+      }
+      return r;
+    })(root);
+    return { out, renamed };
+  }
+
+  // Normaliza anim + LIBRARY de un atlas en el sitio. Deja avisos en a.notes.
+  function prepare(a) {
+    a.notes = [];
+    const r = normalize(a.anim);
+    if (r.renamed) {
+      a.anim = r.out;
+      a.notes.push('formato largo de Adobe Animate detectado → convertido al formato corto (AN / SD / MD): ' + r.renamed + ' cambios');
+    }
+    Object.keys(a.lib).forEach(k => {
+      let t = normalize(a.lib[k]).out;
+      if (t && t.TL && !t.L) t = t.TL;
+      a.lib[k] = t;
+    });
+    if (!a.anim.AN) a.notes.push('! no encontré la timeline principal (AN)');
+    return a;
+  }
 
   function mxToM3d(mx) {
     const [a, b, c, d, tx, ty] = mx;
@@ -97,7 +162,7 @@
   }
 
   function convert(atlas, opts) {
-    const log = [], anim = clone(atlas.anim);
+    const log = (atlas.notes || []).slice(), anim = clone(atlas.anim);
     if (!anim.MD && atlas.meta) anim.MD = clone(atlas.meta);
     if (opts.merge) log.push('símbolos juntados: ' + mergeLibrary(anim, atlas.lib, m => log.push(m)));
     if (opts.m3d) log.push('matrices MX→M3D: ' + convertMatrices(anim));
@@ -109,5 +174,5 @@
     return { anim, log };
   }
 
-  g.Conv = { convert, labels, mxToM3d };
+  g.Conv = { convert, labels, mxToM3d, normalize, prepare };
 })(window);

@@ -66,7 +66,7 @@
     const byPath = new Map(entries.map(e => [e.path, e.blob])), dirs = new Set();
     for (const p of byPath.keys()) {
       const parts = p.split('/');
-      if (parts.pop() === 'Animation.json' && !parts.includes('LIBRARY')) dirs.add(parts.join('/'));
+      if (parts.pop().toLowerCase() === 'animation.json' && !parts.includes('LIBRARY')) dirs.add(parts.join('/'));
     }
     const atlases = [];
     for (const dir of [...dirs].sort()) {
@@ -76,7 +76,7 @@
       for (const [p, b] of byPath) {
         if (!p.startsWith(pre)) continue;
         const r = p.slice(pre.length);
-        if (r === 'Animation.json') a.anim = await parse(b);
+        if (r.toLowerCase() === 'animation.json') a.anim = await parse(b);
         else if (r === 'metadata.json') a.meta = await parse(b);
         else if (/^LIBRARY\/.+\.json$/i.test(r)) { const t = await parse(b); if (t) a.lib[r.slice(8, -5)] = t; }
         else if (/^spritemap[^/]*\.(json|png|webp)$/i.test(r)) a.assets.push({ name: r, blob: b });
@@ -108,11 +108,11 @@
       if (/\.(png|webp)$/i.test(n)) imgs.push({ name: n, blob: e.blob });
       else if (/\.json$/i.test(n)) {
         const d = await parse(e.blob); if (!d) continue;
-        if (d.ATLAS) maps.push({ name: n, blob: e.blob, data: d }); else if (d.AN && !anim) anim = d;
+        if (d.ATLAS) maps.push({ name: n, blob: e.blob, data: d }); else if ((d.AN || d.ANIMATION) && !anim) anim = d;
       }
     }
     if (!anim) return null;
-    const a = { dir: 'atlas', root: 'atlas', rel: '', name: (anim.AN && anim.AN.N) || 'atlas', lib: {}, assets: [],
+    const a = { dir: 'atlas', root: 'atlas', rel: '', name: (anim.AN && anim.AN.N) || (anim.ANIMATION && anim.ANIMATION.name) || 'atlas', lib: {}, assets: [],
       maps: [], spriteIdx: new Map(), renames: {}, anim, meta: null };
     for (const m of maps) {
       const base = m.name.replace(/\.json$/i, '').toLowerCase();

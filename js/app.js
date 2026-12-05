@@ -15,8 +15,8 @@
       if (charts.length) ChartsUI.add(charts);
       let found = await Loader.group(entries);
       if (!found.length) { const a = await Loader.looseAtlas(entries); if (a) found = [a]; }
-      if (!found.length) { if (charts.length) return showPage('charts'); return alert('No encontré ningún atlas (Animation.json) ni charts.'); }
-      found.forEach(a => { a.baseLabels = Conv.labels(a.anim); reconvert(a); });
+      if (!found.length) { if (charts.length) return showPage('charts'); return alert('No encontré ningún atlas (Animation.json, formato corto o largo) ni charts.'); }
+      found.forEach(a => { Conv.prepare(a); a.baseLabels = Conv.labels(a.anim); reconvert(a); });
       S.atlases = found; $('empty').classList.add('hide');
       ['btnZip', 'btnJson'].forEach(i => $(i).disabled = false);
       showPage('atlas'); select(found[0]);
