@@ -19,7 +19,7 @@
     <label class="btn">ZIP / archivos<input id="inFiles" type="file" multiple accept=".zip,.json,.png,.webp" hidden></label>
     <button id="btnLoose" class="btn">Importar por separado</button>
     <button id="btnJson" class="btn" disabled>Animation.json</button>
-    <button id="btnMap" class="btn" hidden title="Spritemaps corregidos / horneados (json + png)">Spritemaps</button>
+    <button id="btnMap" class="btn" hidden title="spritemap .json + .png corregidos / con las máscaras horneadas">Spritemap</button>
     <button id="btnZip" class="btn primary" disabled>Descargar ZIP</button>
   </div>
 </header>
@@ -50,8 +50,8 @@
       </label>
       <label class="field" title="Psych Engine (FlxAnimate) no recorta las capas con máscara (Clipper). Hornear = guardar cada frame ya recortado como sprite nuevo.">Máscaras (Clipper)
         <select id="optMask">
-          <option value="bake" selected>Hornear en el atlas (Psych Engine)</option>
-          <option value="bakedrop">Hornear y quitar las que no se puedan</option>
+          <option value="bakedrop" selected>Hornear; quitar capa y máscara si no se puede (Psych)</option>
+          <option value="bake">Hornear; dejar tal cual las que no se puedan</option>
           <option value="keep">No tocar (flixel-animate / Codename)</option>
         </select>
       </label>

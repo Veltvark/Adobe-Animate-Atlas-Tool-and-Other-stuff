@@ -19,10 +19,11 @@ Herramienta web (100 % en el navegador, sin servidor) para convertir atlas de Co
   - *Estirar el PNG al tamaño del JSON*: deja los JSON intactos y reescala la imagen (más pesada y algo borrosa). Solo en el ZIP.
   - *No corregir*.
 - **Máscaras (capas Clipper) para Psych Engine:** Psych Engine usa la librería FlxAnimate, que según su README no soporta máscaras de capa (flixel-animate, usada por Codename Engine y forks nuevos, sí). Opción **«Máscaras (Clipper)»**:
-  - *Hornear en el atlas* (por defecto): cada capa recortada se renderiza frame a frame ya recortada por su máscara y se guarda como sprite nuevo en un spritemap extra (`spritemapN.png/.json`); la capa y su máscara se sustituyen por una capa normal. Los frames idénticos se reutilizan. Se descarga con **Descargar ZIP** o con el botón **Spritemaps**.
-  - *Hornear y quitar las que no se puedan*: igual, pero las máscaras no horneables se eliminan (la capa queda sin recortar).
+  - *Hornear; quitar capa y máscara si no se puede* (por defecto): cada capa recortada se renderiza frame a frame ya recortada por su máscara y se guarda como sprite nuevo (los frames idénticos se reutilizan). La capa y su máscara se sustituyen por una capa normal. Las que no se pueden hornear se eliminan (capa y máscara) para que no salgan rectángulos sueltos.
+  - *Hornear; dejar tal cual las que no se puedan*: igual, pero las no horneables se dejan como estaban.
   - *No tocar*: para engines que sí soportan máscaras.
-  - No se pueden hornear las capas que contienen modos de mezcla (`B` ≠ 0) o filtros; se avisan en el registro y la máscara se deja como está. Los efectos de color (alfa, tinte, brillo, avanzado) sí se aplican al hornear.
+  - Los sprites horneados se **meten dentro del mismo `spritemap1.json` / `spritemap1.png`** (primero en los huecos libres del atlas; si no caben, la imagen crece hacia abajo). No se crea `spritemap2`. Se descarga con **Descargar ZIP** o con el botón **Spritemap**.
+  - No se pueden hornear las capas que contienen modos de mezcla (`B` ≠ 0) o filtros, porque su resultado depende de lo que hay debajo. Los efectos de color (alfa, tinte, brillo, avanzado) sí se aplican al hornear.
 - Avisa si el PNG del spritemap no tiene transparencia (fondo opaco).
 - **Vista previa:** soporta capas máscara (*Clipper*, `LT: Clp` / `Clpb`) y «Centrar» encuadra el escenario completo.
 - **Importar por separado:** `Animation.json`, `spritemap.json` y `spritemap.png` sueltos, con cualquier nombre (se detectan por contenido).

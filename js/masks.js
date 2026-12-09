@@ -183,7 +183,7 @@
         res.pairs++;
         const why = problems(sym, ly).concat(problems(sym, clip));
         if (why.length) {
-          if (mode === 'bakedrop') { delete ly.Clpb; res.dropped++; log('! ' + tname + '/' + ly.LN + ': no se puede hornear (' + [...new Set(why)].join(', ') + '); se quitó la máscara y la capa queda sin recortar'); }
+          if (mode === 'bakedrop') { ly._drop = true; res.dropped++; log('! ' + tname + '/' + ly.LN + ': no se puede hornear (' + [...new Set(why)].join(', ') + '); se quitó la capa y su máscara'); }
           else { log('! ' + tname + '/' + ly.LN + ': no se puede hornear (' + [...new Set(why)].join(', ') + '); se deja la máscara tal cual'); }
           continue;
         }
@@ -206,8 +206,8 @@
         }
       }
       // quita las capas máscara que ya no recortan nada (sus capas se hornearon o se soltaron)
-      const clips = new Set(pairs.map(p => p.clip));
-      tl.L = L.filter(l => !(clips.has(l) && !L.some(x => x.Clpb === l.LN)));
+      const clips = new Set(pairs.map(p => p.clip)), alive = L.filter(l => !l._drop);
+      tl.L = alive.filter(l => !(clips.has(l) && !alive.some(x => x.Clpb === l.LN)));
     }
     // deja disponibles los sprites nuevos para la vista previa y la comprobación de sprites
     st.byName.forEach((e, n) => atlas.spriteIdx.set(n, e));
@@ -226,7 +226,67 @@
     return n;
   }
 
-  // Empaqueta en páginas (spritemapN.png/json) los sprites horneados que usa el Animation.json final.
+
+  // Sprites horneados que usa el Animation.json final.
+  function usedEntries(st, anim) {
+    const used = new Set();
+    (function w(o) {
+      if (Array.isArray(o)) return o.forEach(w);
+      if (!o || typeof o !== 'object') return;
+      if (o.ASI && st.byName.has(o.ASI.N)) used.add(o.ASI.N);
+      Object.values(o).forEach(w);
+    })(anim);
+    return [...used].map(n => st.byName.get(n)).sort((a, b) => b.w * b.h - a.w * a.h);
+  }
+
+  // Mete los sprites horneados DENTRO del primer spritemap (mismo .json y .png): primero en los huecos libres del
+  // atlas y, si no caben, ampliando la imagen hacia abajo. fit = opción de ajuste de tamaño ('json' | 'img' | 'off').
+  // Devuelve { json, canvas, added, w, h } o null si no hay nada que añadir / no hay imagen.
+  function merge(atlas, anim, fit) {
+    const st = atlas._bake, map = atlas.maps && atlas.maps[0];
+    if (!st || !map || !map.img || !map.imgName) return null;
+    const ents = usedEntries(st, anim); if (!ents.length) return null;
+    const up = fit === 'img' && map.mismatch;                       // imagen estirada al tamaño del JSON
+    const bw = up ? map.metaSize.w : map.img.width, bh = up ? map.metaSize.h : map.img.height;
+    const occ = map.rects.map(e => up ? [e.x, e.y, e.w, e.h] : [e.px, e.py, e.pw, e.ph]);
+    const jr = map.rects.map(e => (up || (map.mismatch && fit !== 'json')) ? [e.x, e.y, e.w, e.h] : [e.px, e.py, e.pw, e.ph]);
+    const G = 8, EXT = 4096, gw = Math.ceil(bw / G), gh = Math.ceil(bh / G) + EXT / G, grid = new Uint8Array(gw * gh);
+    const mark = (x, y, w, h) => {
+      const x0 = Math.max(0, Math.floor(x / G)), y0 = Math.max(0, Math.floor(y / G)), x1 = Math.min(gw, Math.ceil((x + w) / G)), y1 = Math.min(gh, Math.ceil((y + h) / G));
+      for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) grid[cy * gw + cx] = 1;
+    };
+    occ.forEach(r => mark(r[0] - PAD, r[1] - PAD, r[2] + 2 * PAD, r[3] + 2 * PAD));
+    let sat = new Int32Array((gw + 1) * (gh + 1));
+    const build = () => {
+      for (let y = 1; y <= gh; y++) { let row = 0; for (let x = 1; x <= gw; x++) { row += grid[(y - 1) * gw + x - 1]; sat[y * (gw + 1) + x] = sat[(y - 1) * (gw + 1) + x] + row; } }
+    };
+    const free = (cx, cy, cw, ch) => { const W = gw + 1; return sat[(cy + ch) * W + cx + cw] - sat[cy * W + cx + cw] - sat[(cy + ch) * W + cx] + sat[cy * W + cx] === 0; };
+    build();
+    const placed = []; let H = bh;
+    for (const e of ents) {
+      const cw = Math.ceil((e.w + 2 * PAD) / G), ch = Math.ceil((e.h + 2 * PAD) / G); let hit = null;
+      for (let cy = 0; cy + ch <= gh && !hit; cy++) for (let cx = 0; cx + cw <= gw; cx++) if (free(cx, cy, cw, ch)) { hit = [cx, cy]; break; }
+      if (!hit) throw new Error('no hay sitio para ' + e.name + ' (' + e.w + '×' + e.h + ')');
+      const x = hit[0] * G + PAD, y = hit[1] * G + PAD;
+      mark(x - PAD, y - PAD, e.w + 2 * PAD, e.h + 2 * PAD); build();
+      placed.push({ e, x, y }); H = Math.max(H, y + e.h + PAD);
+    }
+    const cv = document.createElement('canvas'); cv.width = bw; cv.height = H;
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(map.img, 0, 0, bw, bh);
+    placed.forEach(({ e, x, y }) => c.drawImage(e.img, x, y));
+    const wrapped = !!(map.data.ATLAS.SPRITES[0] && map.data.ATLAS.SPRITES[0].SPRITE);
+    const line = o => JSON.stringify(wrapped ? { SPRITE: o } : o);
+    const lines = map.sprites.map((s, i) => line(Object.assign({}, s, { x: jr[i][0], y: jr[i][1], w: jr[i][2], h: jr[i][3] })))
+      .concat(placed.map(({ e, x, y }) => line({ name: e.name, x, y, w: e.w, h: e.h, rotated: false })));
+    const meta = JSON.parse(JSON.stringify(map.data.meta || {})); meta.size = { w: bw, h: H };
+    const rest = JSON.parse(JSON.stringify(map.data)); delete rest.ATLAS; delete rest.meta;
+    const extra = Object.keys(rest).map(k => ',' + JSON.stringify(k) + ':' + JSON.stringify(rest[k])).join('');
+    return { json: '{"ATLAS":{"SPRITES":[\n' + lines.join(',\n') + '\n]},"meta":' + JSON.stringify(meta) + extra + '}',
+      canvas: cv, added: placed.length, w: bw, h: H, grew: H > bh };
+  }
+
+  // Alternativa sin spritemap previo: empaqueta en páginas (spritemapN.png/json) los sprites horneados que usa el Animation.json final.
   function pages(atlas, anim, taken) {
     const st = atlas._bake; if (!st) return [];
     const used = new Set();
@@ -256,5 +316,5 @@
     });
   }
 
-  g.Masks = { bake, count, pages };
+  g.Masks = { bake, count, pages, merge };
 })(window);

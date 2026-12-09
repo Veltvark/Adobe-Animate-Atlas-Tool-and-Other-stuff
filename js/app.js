@@ -1,7 +1,7 @@
 // Controlador de la interfaz.
 (function () {
   const $ = id => document.getElementById(id);
-  const S = { atlases: [], cur: null, opts: { merge: true, m3d: true, pretty: true, fit: 'json', mask: 'bake' } };
+  const S = { atlases: [], cur: null, opts: { merge: true, m3d: true, pretty: true, fit: 'json', mask: 'bakedrop' } };
 
   const player = new Preview.Player($('cvAnim'), (f, playing) => {
     $('frameInfo').textContent = 'frame ' + f; $('btnPlay').textContent = playing ? '⏸' : '▶';
@@ -97,21 +97,27 @@
     a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
   }
 
-  // Archivos del spritemap tal cual, o corregidos según la opción de ajuste de tamaño.
-  async function assetData(a, f) {
-    const mj = a.maps.find(m => m.name === f.name && m.mismatch), mi = a.maps.find(m => m.imgName === f.name && m.mismatch);
-    if (mj && S.opts.fit === 'json') return Conv.spritemapJson(mj);
-    if (mi && S.opts.fit === 'img') return Conv.upscaleImage(mi);
-    return f.blob;
-  }
+  const toBlob = c => new Promise(r => c.toBlob(r, 'image/png'));
 
-  // Spritemaps nuevos con los sprites de las máscaras horneadas.
-  async function bakedFiles(a) {
-    if (!a.out.baked) return [];
-    const taken = new Set(a.assets.map(f => f.name.replace(/\.[^.]+$/, '').toLowerCase())), out = [];
-    for (const p of Masks.pages(a, a.out.anim, taken)) {
-      out.push({ name: p.base + '.json', data: p.json });
-      out.push({ name: p.base + '.png', data: await new Promise(r => p.canvas.toBlob(r, 'image/png')) });
+  // Archivos de spritemap de un atlas: tal cual, corregidos (ajuste de tamaño) o con los sprites de las máscaras
+  // horneados DENTRO del primer spritemap. `changed` marca los que difieren del original.
+  async function atlasFiles(a) {
+    const out = [], m0 = a.maps[0];
+    const merged = a.out.baked ? Masks.merge(a, a.out.anim, S.opts.fit) : null;
+    for (const f of a.assets) {
+      if (merged && f.name === m0.name) { out.push({ name: f.name, data: merged.json, changed: true }); continue; }
+      if (merged && f.name === m0.imgName) { out.push({ name: f.name, data: await toBlob(merged.canvas), changed: true }); continue; }
+      const mj = a.maps.find(m => m.name === f.name && m.mismatch), mi = a.maps.find(m => m.imgName === f.name && m.mismatch);
+      if (mj && S.opts.fit === 'json') out.push({ name: f.name, data: Conv.spritemapJson(mj), changed: true });
+      else if (mi && S.opts.fit === 'img') out.push({ name: f.name, data: await Conv.upscaleImage(mi), changed: true });
+      else out.push({ name: f.name, data: f.blob, changed: false });
+    }
+    if (a.out.baked && !merged) {   // sin spritemap previo con imagen: páginas nuevas
+      const taken = new Set(a.assets.map(f => f.name.replace(/\.[^.]+$/, '').toLowerCase()));
+      for (const p of Masks.pages(a, a.out.anim, taken)) {
+        out.push({ name: p.base + '.json', data: p.json, changed: true });
+        out.push({ name: p.base + '.png', data: await toBlob(p.canvas), changed: true });
+      }
     }
     return out;
   }
@@ -122,8 +128,7 @@
     for (const a of S.atlases) {
       const base = a.rel ? root + '/' + a.rel : root;
       zip.file(base + '/Animation.json', JsonFmt.stringify(a.out.anim, S.opts.pretty));
-      for (const f of a.assets) zip.file(base + '/' + f.name, await assetData(a, f));
-      for (const f of await bakedFiles(a)) zip.file(base + '/' + f.name, f.data);
+      for (const f of await atlasFiles(a)) zip.file(base + '/' + f.name, f.data);
     }
     download(root + '.zip', await zip.generateAsync({ type: 'blob' }));
   }
@@ -135,10 +140,8 @@
   $('btnJson').onclick = () => download('Animation.json', new Blob([JsonFmt.stringify(S.cur.out.anim, S.opts.pretty)], { type: 'application/json' }));
 
   $('btnMap').onclick = async () => {
-    const a = S.cur, files = [];
-    if (S.opts.fit === 'json') a.maps.filter(m => m.mismatch).forEach(m => files.push({ name: m.name.split('/').pop(), data: Conv.spritemapJson(m) }));
-    files.push(...await bakedFiles(a));
-    files.forEach((f, i) => setTimeout(() => download(f.name, f.data instanceof Blob ? f.data : new Blob([f.data], { type: 'application/json' })), i * 300));
+    const files = (await atlasFiles(S.cur)).filter(f => f.changed);
+    files.forEach((f, i) => setTimeout(() => download(f.name.split('/').pop(), f.data instanceof Blob ? f.data : new Blob([f.data], { type: 'application/json' })), i * 300));
   };
   $('optMask').onchange = e => {
     S.opts.mask = e.target.value;

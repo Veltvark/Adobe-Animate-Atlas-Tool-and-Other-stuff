@@ -89,7 +89,10 @@
     for (const j of a.assets.filter(x => /\.json$/i.test(x.name))) {
       const data = await parse(j.blob); if (!data || !data.ATLAS) continue;
       const base = j.name.replace(/\.json$/i, '');
-      const imgAsset = a.assets.find(x => x.name.toLowerCase().startsWith(base.toLowerCase() + '.') && !/\.json$/i.test(x.name));
+      const pics = a.assets.filter(x => /\.(png|webp)$/i.test(x.name)), jsons = a.assets.filter(x => /\.json$/i.test(x.name));
+      // por nombre; si hay un solo json y una sola imagen, se emparejan aunque se llamen distinto
+      const imgAsset = a.assets.find(x => x.name.toLowerCase().startsWith(base.toLowerCase() + '.') && !/\.json$/i.test(x.name)) ||
+        (pics.length === 1 && jsons.length === 1 ? pics[0] : null);
       const img = imgAsset ? await loadImage(imgAsset.blob) : null;
       registerMap(a, j.name, imgAsset && imgAsset.name, data, img);
     }

@@ -122,7 +122,7 @@
       if (m.mismatch) {
         log.push('! ' + nm + ': la imagen mide ' + m.img.width + '×' + m.img.height + ' pero el JSON dice ' + m.metaSize.w + '×' + m.metaSize.h +
           ' (escala ' + m.sx.toFixed(4) + ')');
-        log.push(fit === 'json' ? '  → corregido: spritemap y matrices ajustados a la imagen (usa «Descargar ZIP» o «Spritemap.json»)'
+        log.push(fit === 'json' ? '  → corregido: spritemap y matrices ajustados a la imagen (usa «Descargar ZIP» o «Spritemap»)'
           : fit === 'img' ? '  → corregido: la imagen se estirará al tamaño del JSON (solo en «Descargar ZIP»)'
           : '  → sin corregir: los sprites saldrán desplazados en el engine');
       }
@@ -237,7 +237,7 @@
       else {
         const r = g.Masks.bake(anim, atlas, mm, m => log.push(m)); nBaked = r.baked;
         log.push('máscaras horneadas: ' + r.baked + ' de ' + r.pairs + (r.dropped ? ' (' + r.dropped + ' sin recorte)' : '') + ' · ' + r.frames + ' frames');
-        if (r.baked) log.push('  → «Descargar ZIP» (o «Spritemaps») incluye un spritemap nuevo con los sprites horneados');
+        if (r.baked) log.push('  → «Descargar ZIP» (o «Spritemap») trae el spritemap con los sprites horneados metidos dentro');
       }
     }
     const fit = opts.fit || 'json', fitted = fit === 'json' && (atlas.maps || []).some(m => m.mismatch);
