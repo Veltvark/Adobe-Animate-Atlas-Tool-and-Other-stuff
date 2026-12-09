@@ -15,7 +15,7 @@
     constructor(cv, onFrame) {
       this.cv = cv; this.ctx = cv.getContext('2d'); this.onFrame = onFrame;
       this.view = { x: 0, y: 0, z: 1 }; this.playing = true; this.loop = true; this.fps = 24;
-      this.range = { start: 0, du: 0 }; this.pos = 0; this.atlas = null; this.last = 0;
+      this.range = { start: 0, du: 0 }; this.pos = 0; this.atlas = null; this.last = 0; this.bufs = []; this.cd = 0;
       let drag = null;
       cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y }; cv.setPointerCapture(e.pointerId); });
       cv.addEventListener('pointermove', e => { if (drag) { this.view.x = drag.vx + e.clientX - drag.x; this.view.y = drag.vy + e.clientY - drag.y; } });
@@ -23,7 +23,14 @@
       cv.addEventListener('wheel', e => { e.preventDefault(); this.view.z = Math.min(8, Math.max(.1, this.view.z * (e.deltaY < 0 ? 1.1 : .9))); }, { passive: false });
       requestAnimationFrame(t => this.tick(t));
     }
-    center() { this.view = { x: 0, y: 0, z: 1 }; }
+    // Encuadra el escenario completo (MD.W × MD.H) en el canvas; sin metadata vuelve a 0,0.
+    center() {
+      const md = this.atlas && this.atlas.out.anim.MD, cv = this.cv;
+      if (md && md.W > 0 && md.H > 0 && cv.clientWidth > 0) {
+        const z = Math.min(cv.clientWidth / md.W, cv.clientHeight / md.H, 1) * .95;
+        this.view = { x: -md.W / 2 * z, y: -md.H / 2 * z, z };
+      } else this.view = { x: 0, y: 0, z: 1 };
+    }
     setAtlas(a) {
       this.atlas = a; this.sym = new Map();
       Object.entries(a.lib).forEach(([k, tl]) => this.sym.set(k, tl));
@@ -48,7 +55,7 @@
       requestAnimationFrame(t2 => this.tick(t2));
     }
     draw() {
-      fit(this.cv); const c = this.ctx;
+      fit(this.cv); this.ctx = this.cv.getContext('2d'); this.cd = 0; const c = this.ctx;
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
       const v = this.view;
       this.drawTL(this.main, this.frame, [v.z, 0, 0, v.z, this.cv.width / 2 + v.x, this.cv.height / 2 + v.y], 0);
@@ -57,12 +64,35 @@
       if (!tl || depth > 24) return;
       const L = tl.L || [];
       for (let i = L.length - 1; i >= 0; i--) {
-        const fr = (L[i].FR || []).find(x => f >= x.I && f < x.I + x.DU); if (!fr) continue;
-        for (const e of fr.E || []) {
-          if (e.SI) this.drawSI(e.SI, f - fr.I, m, depth);
-          else if (e.ASI) this.drawASI(e.ASI, m);
-        }
+        const ly = L[i];
+        if (ly.LT === 'Clp' || ly.LT === 'Fld') continue;          // la capa máscara no se dibuja sola
+        const clip = ly.Clpb && L.find(x => x.LT === 'Clp' && x.LN === ly.Clpb);
+        if (clip) this.drawClipped(ly, clip, f, m, depth); else this.drawLayer(ly, f, m, depth);
       }
+    }
+    drawLayer(ly, f, m, depth) {
+      const fr = (ly.FR || []).find(x => f >= x.I && f < x.I + x.DU); if (!fr) return;
+      for (const e of fr.E || []) {
+        if (e.SI) this.drawSI(e.SI, f - fr.I, m, depth);
+        else if (e.ASI) this.drawASI(e.ASI, m);
+      }
+    }
+    // Capa recortada por una capa máscara (Clipper): se dibuja aparte y se queda solo lo que cae dentro de la máscara.
+    buf(i) {
+      const w = this.cv.width, h = this.cv.height, b = this.bufs[i] || (this.bufs[i] = document.createElement('canvas'));
+      if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
+      const c = b.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h);
+      return b;
+    }
+    drawClipped(ly, clip, f, m, depth) {
+      const dst = this.ctx, k = this.cd; this.cd += 2;
+      const A = this.buf(k), B = this.buf(k + 1);
+      this.ctx = A.getContext('2d'); this.drawLayer(ly, f, m, depth);
+      this.ctx = B.getContext('2d'); this.drawLayer(clip, f, m, depth);
+      const c = A.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.drawImage(B, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      this.ctx = dst; dst.setTransform(1, 0, 0, 1, 0, 0); dst.drawImage(A, 0, 0);
+      this.cd = k;
     }
     drawSI(si, rel, m, depth) {
       const tl = this.sym.get(si.SN); if (!tl) return;
@@ -73,9 +103,12 @@
     drawASI(a, m) {
       const s = this.atlas.spriteIdx.get(a.N); if (!s || !s.img) return;
       const t = mul(m, mat(a)), c = this.ctx;
+      // Si el JSON se ajustó a la imagen, el sprite se dibuja a su tamaño real en píxeles (las matrices ya compensan);
+      // si no, se estira el recorte de la imagen al tamaño que dice el JSON.
+      const fitted = this.atlas.out.fitted && s.map.mismatch, dw = fitted ? s.pw : s.w, dh = fitted ? s.ph : s.h;
       c.setTransform(...t);
-      if (s.rot) c.transform(0, -1, 1, 0, 0, s.w);   // sprite guardado girado 90° horario en el atlas: se endereza girando 90° antihorario
-      c.drawImage(s.img, s.x, s.y, s.w, s.h, 0, 0, s.w, s.h);
+      if (s.rot) c.transform(0, -1, 1, 0, 0, dw);   // sprite guardado girado 90° horario en el atlas: se endereza girando 90° antihorario
+      c.drawImage(s.img, s.px, s.py, s.pw, s.ph, 0, 0, dw, dh);
     }
   }
 
@@ -88,7 +121,7 @@
     c.drawImage(map.img, ox, oy, map.img.width * k, map.img.height * k);
     if (boxes) {
       c.strokeStyle = '#00e676'; c.lineWidth = 1;
-      map.sprites.forEach(s => c.strokeRect(ox + s.x * k, oy + s.y * k, s.w * k, s.h * k));
+      (map.rects || []).forEach(s => c.strokeRect(ox + s.px * k, oy + s.py * k, s.pw * k, s.ph * k));
     }
   }
 

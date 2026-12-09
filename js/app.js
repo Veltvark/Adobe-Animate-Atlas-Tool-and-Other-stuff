@@ -1,7 +1,7 @@
 // Controlador de la interfaz.
 (function () {
   const $ = id => document.getElementById(id);
-  const S = { atlases: [], cur: null, opts: { merge: true, m3d: true, pretty: true } };
+  const S = { atlases: [], cur: null, opts: { merge: true, m3d: true, pretty: true, fit: 'json', mask: 'bake' } };
 
   const player = new Preview.Player($('cvAnim'), (f, playing) => {
     $('frameInfo').textContent = 'frame ' + f; $('btnPlay').textContent = playing ? '⏸' : '▶';
@@ -33,7 +33,7 @@
     S.cur = a; player.setAtlas(a); player.center();
     renderList(); renderLabels(); renderMaps();
     $('log').textContent = a.out.log.join('\n');
-    playLabel(a.baseLabels[0]);
+    playLabel(a.baseLabels[0]); updateMapBtn();
   }
 
   function renderList() {
@@ -81,7 +81,15 @@
   function drawMap() {
     const m = S.cur && S.cur.maps[$('mapSel').value || 0];
     Preview.drawAtlas($('cvAtlas'), m, $('optBoxes').checked);
-    $('mapInfo').textContent = m && m.img ? m.img.width + '×' + m.img.height + ' · ' + m.sprites.length + ' sprites' : 'sin imagen';
+    $('mapInfo').textContent = m && m.img ? m.img.width + '×' + m.img.height + ' · ' + m.sprites.length + ' sprites' +
+      (m.mismatch ? ' · el JSON dice ' + m.metaSize.w + '×' + m.metaSize.h : '') : 'sin imagen';
+    updateMapBtn();
+  }
+
+  // El botón «Spritemaps» solo hace falta cuando hay spritemaps corregidos u horneados.
+  function updateMapBtn() {
+    const a = S.cur, fix = a && a.maps.some(m => m.mismatch) && S.opts.fit === 'json', bk = a && a.out && a.out.baked > 0;
+    $('btnMap').hidden = !(fix || bk);
   }
 
   function download(name, blob) {
@@ -89,14 +97,34 @@
     a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
   }
 
+  // Archivos del spritemap tal cual, o corregidos según la opción de ajuste de tamaño.
+  async function assetData(a, f) {
+    const mj = a.maps.find(m => m.name === f.name && m.mismatch), mi = a.maps.find(m => m.imgName === f.name && m.mismatch);
+    if (mj && S.opts.fit === 'json') return Conv.spritemapJson(mj);
+    if (mi && S.opts.fit === 'img') return Conv.upscaleImage(mi);
+    return f.blob;
+  }
+
+  // Spritemaps nuevos con los sprites de las máscaras horneadas.
+  async function bakedFiles(a) {
+    if (!a.out.baked) return [];
+    const taken = new Set(a.assets.map(f => f.name.replace(/\.[^.]+$/, '').toLowerCase())), out = [];
+    for (const p of Masks.pages(a, a.out.anim, taken)) {
+      out.push({ name: p.base + '.json', data: p.json });
+      out.push({ name: p.base + '.png', data: await new Promise(r => p.canvas.toBlob(r, 'image/png')) });
+    }
+    return out;
+  }
+
   async function downloadZip() {
     if (typeof JSZip === 'undefined') return alert('No cargó JSZip (¿sin internet?). Usa "Animation.json".');
     const zip = new JSZip(), root = S.atlases[0].root + '_psych';
-    S.atlases.forEach(a => {
+    for (const a of S.atlases) {
       const base = a.rel ? root + '/' + a.rel : root;
       zip.file(base + '/Animation.json', JsonFmt.stringify(a.out.anim, S.opts.pretty));
-      a.assets.forEach(f => zip.file(base + '/' + f.name, f.blob));
-    });
+      for (const f of a.assets) zip.file(base + '/' + f.name, await assetData(a, f));
+      for (const f of await bakedFiles(a)) zip.file(base + '/' + f.name, f.data);
+    }
     download(root + '.zip', await zip.generateAsync({ type: 'blob' }));
   }
 
@@ -105,6 +133,21 @@
   $('inFiles').onchange = async e => e.target.files.length && load(await Loader.fromInput(e.target.files));
   $('btnZip').onclick = downloadZip;
   $('btnJson').onclick = () => download('Animation.json', new Blob([JsonFmt.stringify(S.cur.out.anim, S.opts.pretty)], { type: 'application/json' }));
+
+  $('btnMap').onclick = async () => {
+    const a = S.cur, files = [];
+    if (S.opts.fit === 'json') a.maps.filter(m => m.mismatch).forEach(m => files.push({ name: m.name.split('/').pop(), data: Conv.spritemapJson(m) }));
+    files.push(...await bakedFiles(a));
+    files.forEach((f, i) => setTimeout(() => download(f.name, f.data instanceof Blob ? f.data : new Blob([f.data], { type: 'application/json' })), i * 300));
+  };
+  $('optMask').onchange = e => {
+    S.opts.mask = e.target.value;
+    if (S.atlases.length) { S.atlases.forEach(reconvert); player.setAtlas(S.cur); $('log').textContent = S.cur.out.log.join('\n'); updateMapBtn(); }
+  };
+  $('optFit').onchange = e => {
+    S.opts.fit = e.target.value;
+    if (S.atlases.length) { S.atlases.forEach(reconvert); player.setAtlas(S.cur); $('log').textContent = S.cur.out.log.join('\n'); updateMapBtn(); }
+  };
 
   [['optMerge', 'merge'], ['optM3d', 'm3d'], ['optPretty', 'pretty']].forEach(([id, k]) => $(id).onchange = e => {
     S.opts[k] = e.target.checked;

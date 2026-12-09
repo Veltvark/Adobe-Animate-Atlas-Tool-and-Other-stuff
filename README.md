@@ -14,6 +14,17 @@ Herramienta web (100 % en el navegador, sin servidor) para convertir atlas de Co
 
 ## Novedades
 - **Compatibilidad con el formato largo de Adobe Animate / BTA** (`ANIMATION`, `SYMBOL_DICTIONARY`, `TIMELINE`, `LAYERS`, `Frames`, `elements`, `SYMBOL_Instance`, `ATLAS_SPRITE_instance`, `Matrix`, `metadata`…). Se convierte automáticamente al formato corto (`AN`, `SD`, `TL`, `L`, `FR`, `E`, `SI`, `ASI`, `MX`→`M3D`, `MD`…) que leen Psych Engine 0.7.3 / 1.0.4. Los valores también se abrevian (`graphic`→`G`, `loop`→`LP`, `playonce`→`PO`, `singleframe`→`SF`).
+- **Spritemaps cuya imagen no mide lo mismo que su JSON:** si el `.png` se redujo (p. ej. 8000×2721 mientras `meta.size` del JSON dice 8189×2785), los rectángulos de los sprites quedan desplazados y salen recortados mal. La herramienta lo detecta y lo muestra en el registro. Opción **«Si el PNG no coincide con el JSON»**:
+  - *Ajustar spritemap y matrices al PNG* (recomendado): reescribe `x/y/w/h` y `meta.size` del spritemap y compensa la matriz de cada sprite en `Animation.json` para que se vea igual de grande. Se descarga con **Descargar ZIP** o con el botón **Spritemap.json**.
+  - *Estirar el PNG al tamaño del JSON*: deja los JSON intactos y reescala la imagen (más pesada y algo borrosa). Solo en el ZIP.
+  - *No corregir*.
+- **Máscaras (capas Clipper) para Psych Engine:** Psych Engine usa la librería FlxAnimate, que según su README no soporta máscaras de capa (flixel-animate, usada por Codename Engine y forks nuevos, sí). Opción **«Máscaras (Clipper)»**:
+  - *Hornear en el atlas* (por defecto): cada capa recortada se renderiza frame a frame ya recortada por su máscara y se guarda como sprite nuevo en un spritemap extra (`spritemapN.png/.json`); la capa y su máscara se sustituyen por una capa normal. Los frames idénticos se reutilizan. Se descarga con **Descargar ZIP** o con el botón **Spritemaps**.
+  - *Hornear y quitar las que no se puedan*: igual, pero las máscaras no horneables se eliminan (la capa queda sin recortar).
+  - *No tocar*: para engines que sí soportan máscaras.
+  - No se pueden hornear las capas que contienen modos de mezcla (`B` ≠ 0) o filtros; se avisan en el registro y la máscara se deja como está. Los efectos de color (alfa, tinte, brillo, avanzado) sí se aplican al hornear.
+- Avisa si el PNG del spritemap no tiene transparencia (fondo opaco).
+- **Vista previa:** soporta capas máscara (*Clipper*, `LT: Clp` / `Clpb`) y «Centrar» encuadra el escenario completo.
 - **Importar por separado:** `Animation.json`, `spritemap.json` y `spritemap.png` sueltos, con cualquier nombre (se detectan por contenido).
 - **Animaciones:** se listan etiquetas de frame o, si no hay, los símbolos de la timeline principal; ambos se pueden renombrar.
 - **Charts:** pestaña para limpiar charts `song.notes` (ordena, quita valores extra, redondea, completa campos, reubica notas por BPM, quita duplicados y campos de otros engines).
@@ -25,6 +36,7 @@ Abre `index.html` (o publícalo con GitHub Pages: *Settings → Pages → main /
 ```
 index.html        página
 css/styles.css    estilos
+js/masks.js       hornear máscaras (Clipper) en sprites
 js/converter.js   lógica de conversión (formato largo→corto, LIBRARY, MX→M3D)
 js/jsonformat.js  JSON legible
 js/loader.js      carpetas / zips → atlas

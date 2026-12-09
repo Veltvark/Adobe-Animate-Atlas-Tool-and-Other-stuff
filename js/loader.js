@@ -50,15 +50,48 @@
     });
   }
 
+
+  // ¿El PNG es totalmente opaco (sin canal alfa útil)? Se mira una versión reducida.
+  function isOpaque(img) {
+    try {
+      const k = Math.min(1, 1024 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Registra un spritemap (json + imagen). Si la imagen no mide lo mismo que meta.size del JSON
+  // (p. ej. el PNG se redujo para que cupiera en memoria), calcula el rectángulo real de cada sprite
+  // en la imagen (px,py,pw,ph) y el factor (kx,ky) con el que hay que compensar las matrices.
+  function registerMap(a, jsonName, imgName, data, img) {
+    const sprites = (data.ATLAS.SPRITES || []).map(s => s.SPRITE || s);
+    const ms = data.meta && data.meta.size && data.meta.size.w > 0 && data.meta.size.h > 0 ? data.meta.size : null;
+    const sx = ms && img ? img.width / ms.w : 1, sy = ms && img ? img.height / ms.h : 1;
+    const mismatch = !!(ms && img && (Math.abs(sx - 1) > 0.0005 || Math.abs(sy - 1) > 0.0005));
+    const map = { name: jsonName, imgName, img, data, sprites, sx, sy, mismatch, metaSize: ms ? { w: ms.w, h: ms.h } : null,
+      opaque: img ? isOpaque(img) : false, rects: [] };
+    sprites.forEach(s => {
+      const px = Math.round(s.x * sx), py = Math.round(s.y * sy);
+      const pw = Math.max(1, Math.round((s.x + s.w) * sx) - px), ph = Math.max(1, Math.round((s.y + s.h) * sy) - py);
+      const rot = !!s.rotated;
+      // si el sprite está girado en el atlas, sus ejes locales quedan intercambiados
+      const e = { x: s.x, y: s.y, w: s.w, h: s.h, rot, img, px, py, pw, ph,
+        kx: rot ? s.h / ph : s.w / pw, ky: rot ? s.w / pw : s.h / ph, map };
+      a.spriteIdx.set(s.name, e); map.rects.push(e);
+    });
+    a.maps.push(map);
+  }
+
   async function loadMaps(a) {
     for (const j of a.assets.filter(x => /\.json$/i.test(x.name))) {
       const data = await parse(j.blob); if (!data || !data.ATLAS) continue;
       const base = j.name.replace(/\.json$/i, '');
       const imgAsset = a.assets.find(x => x.name.toLowerCase().startsWith(base.toLowerCase() + '.') && !/\.json$/i.test(x.name));
       const img = imgAsset ? await loadImage(imgAsset.blob) : null;
-      const sprites = (data.ATLAS.SPRITES || []).map(s => s.SPRITE || s);
-      sprites.forEach(s => a.spriteIdx.set(s.name, { x: s.x, y: s.y, w: s.w, h: s.h, rot: !!s.rotated, img }));
-      a.maps.push({ name: j.name, img, sprites });
+      registerMap(a, j.name, imgAsset && imgAsset.name, data, img);
     }
   }
 
@@ -119,9 +152,7 @@
       const im = imgs.find(i => i.name.toLowerCase().replace(/\.(png|webp)$/, '') === base) || (maps.length === 1 ? imgs[0] : null);
       a.assets.push({ name: m.name, blob: m.blob });
       let img = null; if (im) { a.assets.push(im); img = await loadImage(im.blob); }
-      const sprites = (m.data.ATLAS.SPRITES || []).map(s => s.SPRITE || s);
-      sprites.forEach(s => a.spriteIdx.set(s.name, { x: s.x, y: s.y, w: s.w, h: s.h, rot: !!s.rotated, img }));
-      a.maps.push({ name: m.name, img, sprites });
+      registerMap(a, m.name, im && im.name, m.data, img);
     }
     return a;
   }

@@ -19,6 +19,7 @@
     <label class="btn">ZIP / archivos<input id="inFiles" type="file" multiple accept=".zip,.json,.png,.webp" hidden></label>
     <button id="btnLoose" class="btn">Importar por separado</button>
     <button id="btnJson" class="btn" disabled>Animation.json</button>
+    <button id="btnMap" class="btn" hidden title="Spritemaps corregidos / horneados (json + png)">Spritemaps</button>
     <button id="btnZip" class="btn primary" disabled>Descargar ZIP</button>
   </div>
 </header>
@@ -40,6 +41,20 @@
       <label class="chk"><input type="checkbox" id="optMerge" checked> Juntar LIBRARY en Animation.json</label>
       <label class="chk"><input type="checkbox" id="optM3d" checked> Convertir MX → M3D</label>
       <label class="chk"><input type="checkbox" id="optPretty" checked> JSON legible (no una sola línea)</label>
+      <label class="field" title="Cuando el PNG no mide lo mismo que meta.size del spritemap.json (p. ej. lo redujeron para que cupiera en memoria), los sprites salen desplazados.">Si el PNG no coincide con el JSON
+        <select id="optFit">
+          <option value="json" selected>Ajustar spritemap y matrices al PNG (recomendado)</option>
+          <option value="img">Estirar el PNG al tamaño del JSON</option>
+          <option value="off">No corregir</option>
+        </select>
+      </label>
+      <label class="field" title="Psych Engine (FlxAnimate) no recorta las capas con máscara (Clipper). Hornear = guardar cada frame ya recortado como sprite nuevo.">Máscaras (Clipper)
+        <select id="optMask">
+          <option value="bake" selected>Hornear en el atlas (Psych Engine)</option>
+          <option value="bakedrop">Hornear y quitar las que no se puedan</option>
+          <option value="keep">No tocar (flixel-animate / Codename)</option>
+        </select>
+      </label>
     </section>
     <section><h2>Animaciones</h2><div id="labels" class="labels"></div></section>
     <section><h2>Registro</h2><pre id="log" class="log"></pre></section>
@@ -112,6 +127,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="js/jsonformat.js"></script>
+<script src="js/masks.js"></script>
 <script src="js/converter.js"></script>
 <script src="js/loader.js"></script>
 <script src="js/preview.js"></script>
