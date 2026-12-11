@@ -56,6 +56,15 @@
         </select>
       </label>
     </section>
+    <section>
+      <h2>Exportar Sparrow</h2>
+      <p class="muted">Un atlas Sparrow (PNG + XML) por personaje: cada carpeta de capas de la timeline; las capas sin carpeta cuentan como otro personaje.</p>
+      <div id="chars" class="chars"></div>
+      <label class="field">Escala <select id="spScale"><option value="1" selected>100 %</option><option value="0.75">75 %</option><option value="0.5">50 %</option><option value="0.25">25 %</option></select></label>
+      <label class="field" title="Si los frames no caben, la escala baja sola hasta que quepan.">Tamaño máximo de cada hoja <select id="spMax"><option value="2048">2048 px</option><option value="4096" selected>4096 px</option><option value="8192">8192 px</option></select></label>
+      <button id="btnSparrow" class="btn primary" disabled>Exportar Sparrow (ZIP)</button>
+      <pre id="spLog" class="log"></pre>
+    </section>
     <section><h2>Animaciones</h2><div id="labels" class="labels"></div></section>
     <section><h2>Registro</h2><pre id="log" class="log"></pre></section>
   </aside>
@@ -131,6 +140,7 @@
 <script src="js/converter.js"></script>
 <script src="js/loader.js"></script>
 <script src="js/preview.js"></script>
+<script src="js/sparrow.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/charts-ui.js"></script>
 <script src="js/app.js"></script>

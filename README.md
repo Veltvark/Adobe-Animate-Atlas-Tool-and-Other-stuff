@@ -13,6 +13,7 @@ Herramienta web (100 % en el navegador, sin servidor) para convertir atlas de Co
 - Descarga un ZIP `<carpeta>_psych/` con la misma estructura. Los originales no se tocan.
 
 ## Novedades
+- **Exportar Sparrow por personaje:** cada carpeta de capas de la timeline principal (y las capas sin carpeta, como un personaje más; en un atlas con dusk, gf y bf salen tres) se renderiza frame a frame, se recorta, se quitan los frames idénticos y se empaqueta en `<personaje>.png` + `<personaje>.xml` (Sparrow, frames `nombre0000…`). Las animaciones se sugieren por etiquetas / tramos con contenido y se pueden editar (nombre, frame inicial y final). Si no caben en el tamaño máximo, la escala baja sola.
 - **Compatibilidad con el formato largo de Adobe Animate / BTA** (`ANIMATION`, `SYMBOL_DICTIONARY`, `TIMELINE`, `LAYERS`, `Frames`, `elements`, `SYMBOL_Instance`, `ATLAS_SPRITE_instance`, `Matrix`, `metadata`…). Se convierte automáticamente al formato corto (`AN`, `SD`, `TL`, `L`, `FR`, `E`, `SI`, `ASI`, `MX`→`M3D`, `MD`…) que leen Psych Engine 0.7.3 / 1.0.4. Los valores también se abrevian (`graphic`→`G`, `loop`→`LP`, `playonce`→`PO`, `singleframe`→`SF`).
 - **Spritemaps cuya imagen no mide lo mismo que su JSON:** si el `.png` se redujo (p. ej. 8000×2721 mientras `meta.size` del JSON dice 8189×2785), los rectángulos de los sprites quedan desplazados y salen recortados mal. La herramienta lo detecta y lo muestra en el registro. Opción **«Si el PNG no coincide con el JSON»**:
   - *Ajustar spritemap y matrices al PNG* (recomendado): reescribe `x/y/w/h` y `meta.size` del spritemap y compensa la matriz de cada sprite en `Animation.json` para que se vea igual de grande. Se descarga con **Descargar ZIP** o con el botón **Spritemap.json**.
@@ -42,6 +43,7 @@ js/converter.js   lógica de conversión (formato largo→corto, LIBRARY, MX→M
 js/jsonformat.js  JSON legible
 js/loader.js      carpetas / zips → atlas
 js/preview.js     reproductor y visor del atlas
+js/sparrow.js     exportar personajes como atlas Sparrow
 js/charts.js      lógica de limpieza de charts
 js/charts-ui.js   interfaz de charts
 js/app.js         interfaz

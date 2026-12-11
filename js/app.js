@@ -33,7 +33,7 @@
     S.cur = a; player.setAtlas(a); player.center();
     renderList(); renderLabels(); renderMaps();
     $('log').textContent = a.out.log.join('\n');
-    playLabel(a.baseLabels[0]); updateMapBtn();
+    playLabel(a.baseLabels[0]); updateMapBtn(); renderChars();
   }
 
   function renderList() {
@@ -132,6 +132,54 @@
     }
     download(root + '.zip', await zip.generateAsync({ type: 'blob' }));
   }
+
+
+  // --- exportar Sparrow por personaje ---
+  function renderChars() {
+    const a = S.cur, box = $('chars'); box.innerHTML = ''; $('spLog').textContent = '';
+    if (!a.spx) a.spx = Sparrow.chars(a.out.anim).map(c => ({ key: c.key, name: c.name, on: true, anims: Sparrow.detect(c.name, c.layers) }));
+    $('btnSparrow').disabled = !a.spx.length;
+    if (!a.spx.length) box.innerHTML = '<span class="muted">No encontré personajes con contenido en la timeline principal.</span>';
+    a.spx.forEach(c => {
+      const d = document.createElement('div'); d.className = 'chr';
+      const h = document.createElement('div'); h.className = 'head';
+      const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = c.on; ck.onchange = () => c.on = ck.checked;
+      const nm = document.createElement('input'); nm.type = 'text'; nm.value = c.name; nm.onchange = () => { c.name = Sparrow.clean(nm.value); nm.value = c.name; };
+      const add = document.createElement('button'); add.className = 'btn'; add.textContent = '+ anim'; add.title = 'Agregar una animación (rango de frames)';
+      add.onclick = () => { c.anims.push({ name: c.name, start: 0, end: 0 }); renderChars(); };
+      h.append(ck, nm, add); d.appendChild(h);
+      c.anims.forEach((an, i) => {
+        const r = document.createElement('div'); r.className = 'an';
+        const n = document.createElement('input'); n.type = 'text'; n.value = an.name; n.title = 'Nombre de la animación (sale como nombre0000, nombre0001…)'; n.onchange = () => an.name = Sparrow.clean(n.value);
+        const f1 = document.createElement('input'); f1.type = 'number'; f1.min = 0; f1.value = an.start; f1.title = 'Frame inicial'; f1.onchange = () => an.start = Math.max(0, +f1.value | 0);
+        const f2 = document.createElement('input'); f2.type = 'number'; f2.min = 0; f2.value = an.end; f2.title = 'Frame final'; f2.onchange = () => an.end = Math.max(0, +f2.value | 0);
+        const x = document.createElement('button'); x.className = 'btn'; x.textContent = '✕'; x.onclick = () => { c.anims.splice(i, 1); renderChars(); };
+        r.append(n, f1, f2, x); d.appendChild(r);
+      });
+      box.appendChild(d);
+    });
+  }
+
+  $('btnSparrow').onclick = async () => {
+    const a = S.cur, sel = a.spx.filter(c => c.on && c.anims.length);
+    if (!sel.length) return alert('Marca al menos un personaje con animaciones.');
+    if (typeof JSZip === 'undefined') return alert('No cargó JSZip (¿sin internet?).');
+    const fresh = Sparrow.chars(a.out.anim), zip = new JSZip(), log = [], used = new Set(), btn = $('btnSparrow');
+    const o = { scale: +$('spScale').value, max: +$('spMax').value }; btn.disabled = true;
+    try {
+      for (const c of sel) {
+        const ch = fresh.find(x => x.key === c.key); if (!ch) continue;
+        let name = c.name || 'personaje', n = 2; while (used.has(name)) name = c.name + '_' + n++; used.add(name);
+        const anims = c.anims.filter(x => x.end >= x.start).map(x => ({ name: x.name || name, start: x.start, end: x.end }));
+        try {
+          const r = await Sparrow.build(player, a, { name, layers: ch.layers, anims }, o, m => $('spLog').textContent = log.concat(m).join('\n'));
+          zip.file(name + '.png', r.png); zip.file(name + '.xml', r.xml); log.push(r.info);
+        } catch (e) { log.push('! ' + name + ': ' + e.message); }
+        $('spLog').textContent = log.join('\n');
+      }
+      if (Object.keys(zip.files).length) download((a.root || a.name) + '_sparrow.zip', await zip.generateAsync({ type: 'blob' }));
+    } finally { btn.disabled = false; }
+  };
 
   // --- eventos ---
   $('inDir').onchange = async e => e.target.files.length && load(await Loader.fromInput(e.target.files));

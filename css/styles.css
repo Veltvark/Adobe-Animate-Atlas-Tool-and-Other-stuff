@@ -48,3 +48,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .issues{list-style:none;padding:0;margin:0 0 18px}
 .issues li{padding:5px 0}.issues .ok{color:var(--acc)}.issues .warn{color:#ffb74d}.issues .err{color:#ff5252}.issues .info{color:var(--mut)}
 #chartBody .actions{margin-top:14px}
+.chars{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.chr{border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.chr .head{display:flex;gap:6px;align-items:center}.chr .head input[type=text]{flex:1;min-width:0}
+.chr .an{display:flex;gap:4px;align-items:center;margin-top:5px}.chr .an input[type=text]{flex:1;min-width:0}.chr .an input[type=number]{width:52px}
+.chr .btn{padding:3px 8px}

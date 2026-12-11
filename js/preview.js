@@ -94,6 +94,13 @@
       this.ctx = dst; dst.setTransform(1, 0, 0, 1, 0, 0); dst.drawImage(A, 0, 0);
       this.cd = k;
     }
+    // Dibuja solo un subconjunto de capas de la timeline principal en un canvas aparte (lo usa la exportación Sparrow).
+    renderLayers(cv, layers, f, m) {
+      const sv = { cv: this.cv, ctx: this.ctx, cd: this.cd, bufs: this.bufs };
+      this.cv = cv; this.ctx = cv.getContext('2d'); this.cd = 0; this.bufs = [];
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.clearRect(0, 0, cv.width, cv.height);
+      try { this.drawTL({ L: layers }, f, m, 0); } finally { Object.assign(this, sv); }
+    }
     drawSI(si, rel, m, depth) {
       const tl = this.sym.get(si.SN); if (!tl) return;
       const len = tlLen(tl), ff = si.FF || 0, lp = si.LP || 'LP';
